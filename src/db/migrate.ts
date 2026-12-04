@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 // Runs once per launch from SQLiteProvider's onInit. user_version tracks which
 // migrations have already been applied, so reloading doesn't re-run them.
@@ -15,6 +15,7 @@ export function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
       let steps = Promise.resolve();
       if (currentVersion < 1) steps = steps.then(() => migrateToV1(db));
       if (currentVersion < 2) steps = steps.then(() => migrateToV2(db));
+      if (currentVersion < 3) steps = steps.then(() => migrateToV3(db));
       return steps;
     });
 }
@@ -59,5 +60,34 @@ function migrateToV2(db: SQLiteDatabase): Promise<void> {
   return db.execAsync(`
     ALTER TABLE test_results ADD COLUMN avg_motion REAL;
     PRAGMA user_version = 2;
+  `);
+}
+
+// Version 2 -> 3: weak-key stats, ghost races and drills.
+// key_stats holds one row per key per test, so deleting a test can delete its
+// keys too, and Insights can look at just the most recent tests.
+// ghost_runs holds the best run for each config, replayed as the ghost.
+function migrateToV3(db: SQLiteDatabase): Promise<void> {
+  return db.execAsync(`
+    ALTER TABLE test_results ADD COLUMN drill_keys TEXT;
+    ALTER TABLE test_results ADD COLUMN ghost_wpm INTEGER;
+    CREATE TABLE key_stats (
+      result_id INTEGER NOT NULL,
+      ch TEXT NOT NULL,
+      attempts INTEGER NOT NULL,
+      misses INTEGER NOT NULL,
+      total_ms INTEGER NOT NULL,
+      timed INTEGER NOT NULL,
+      PRIMARY KEY (result_id, ch)
+    );
+    CREATE TABLE ghost_runs (
+      config_key TEXT PRIMARY KEY,
+      result_id INTEGER NOT NULL,
+      wpm INTEGER NOT NULL,
+      target_text TEXT NOT NULL,
+      timeline TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    PRAGMA user_version = 3;
   `);
 }

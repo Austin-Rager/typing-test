@@ -1,6 +1,11 @@
 import Storage from "expo-sqlite/kv-store";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
+import {
+  DEFAULT_GOAL_TARGET,
+  GOAL_OPTIONS,
+  type GoalType,
+} from "@/lib/goals";
 import { ACCENTS, type AccentName } from "@/theme/colors";
 
 export type ThemePreference = "system" | "light" | "dark";
@@ -11,6 +16,8 @@ export type Settings = {
   typingFontSize: number;
   hapticsEnabled: boolean;
   shakeToRestart: boolean;
+  goalType: GoalType;
+  goalTarget: number; // tests per day, or minutes per day
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   typingFontSize: 20,
   hapticsEnabled: true,
   shakeToRestart: true,
+  goalType: "tests",
+  goalTarget: DEFAULT_GOAL_TARGET.tests,
 };
 
 const STORAGE_KEY = "settings";
@@ -27,6 +36,8 @@ const THEMES: ThemePreference[] = ["system", "light", "dark"];
 type SettingsContextValue = {
   settings: Settings;
   updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+  // For changes that touch more than one setting at once (e.g. goal type + target).
+  updateSettings: (changes: Partial<Settings>) => void;
   resetSettings: () => void;
 };
 
@@ -42,6 +53,10 @@ function loadSettingsSync(): Settings {
     // A bad stored value shouldn't crash the theme lookup.
     if (!THEMES.includes(saved.theme)) saved.theme = DEFAULT_SETTINGS.theme;
     if (!(saved.accent in ACCENTS)) saved.accent = DEFAULT_SETTINGS.accent;
+    if (!(saved.goalType in GOAL_OPTIONS)) saved.goalType = DEFAULT_SETTINGS.goalType;
+    if (!GOAL_OPTIONS[saved.goalType].includes(saved.goalTarget)) {
+      saved.goalTarget = DEFAULT_GOAL_TARGET[saved.goalType];
+    }
     return saved;
   } catch (e) {
     console.warn("Couldn't load settings", e);
@@ -56,10 +71,14 @@ function saveSettings(settings: Settings) {
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(() => loadSettingsSync());
 
-  function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-    const next = { ...settings, [key]: value };
+  function updateSettings(changes: Partial<Settings>) {
+    const next = { ...settings, ...changes };
     setSettings(next);
     saveSettings(next);
+  }
+
+  function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+    updateSettings({ [key]: value });
   }
 
   function resetSettings() {
@@ -69,7 +88,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   return (
     <SettingsContext.Provider
-      value={{ settings, updateSetting, resetSettings }}
+      value={{ settings, updateSetting, updateSettings, resetSettings }}
     >
       {children}
     </SettingsContext.Provider>

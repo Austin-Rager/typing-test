@@ -16,7 +16,13 @@ export const DEFAULT_CONFIG: TestConfig = {
 
 const MODES: Mode[] = ["timed", "words"];
 const QUOTE_LENGTHS: QuoteLength[] = ["medium", "long"];
-const TEXT_STYLES: TextStyleOption[] = ["random", "quote", "code", "custom"];
+const TEXT_STYLES: TextStyleOption[] = [
+  "random",
+  "quote",
+  "code",
+  "custom",
+  "drill",
+];
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -47,6 +53,7 @@ export function toTestParams(config: TestConfig): Record<string, string> {
     textStyle: config.textStyle,
   };
   if (config.textId !== undefined) params.textId = String(config.textId);
+  if (config.drillKeys !== undefined) params.drillKeys = config.drillKeys;
   return params;
 }
 
@@ -61,6 +68,10 @@ export function parseTestParams(params: RawParams): TestConfig | null {
   // A custom text test means nothing without the text it points to.
   if (textStyle === "custom" && textId === undefined) return null;
 
+  // Drills only practise letters; anything else in the param is dropped.
+  const drillKeys = sanitizeDrillKeys(first(params.drillKeys));
+  if (textStyle === "drill" && drillKeys === "") return null;
+
   return {
     mode: pickOption(first(params.mode), MODES, DEFAULT_CONFIG.mode),
     time: toPositiveInt(first(params.time), DEFAULT_CONFIG.time),
@@ -74,7 +85,21 @@ export function parseTestParams(params: RawParams): TestConfig | null {
     ...(textStyle === "custom" && {
       textId: toPositiveInt(textId, 0),
     }),
+    ...(textStyle === "drill" && { drillKeys }),
   };
+}
+
+// Lowercase a-z only, no repeats, at most 8 keys. e.g. "Q,z q!" -> "qz"
+export function sanitizeDrillKeys(value: string | undefined): string {
+  if (!value) return "";
+  const letters = value.toLowerCase().replace(/[^a-z]/g, "");
+  return [...new Set(letters)].slice(0, 8).join("");
+}
+
+// Extra params for a ghost race, kept out of TestConfig since a race uses the
+// same config (and personal best) as a normal test.
+export function isGhostRace(params: RawParams): boolean {
+  return first(params.ghost) === "1";
 }
 
 // Fallback for when saving to the DB fails: stats travel as flat params instead.

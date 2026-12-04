@@ -8,5 +8,7 @@ export function getConfigKey(config: TestConfig): string {
   const length =
     config.mode === "timed" ? `timed-${config.time}` : `words-${config.wordCount}`;
   if (config.textStyle === "random") return `${length}-random`;
+  // Drill words change with your weak keys, so every drill shares one key.
+  if (config.textStyle === "drill") return `${length}-drill`;
   return `${length}-${config.textStyle}-${config.quoteLength}`;
 }

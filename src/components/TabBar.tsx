@@ -9,6 +9,7 @@ import { MIN_TOUCH } from "@/theme/tokens";
 
 const ICONS: Record<string, SymbolViewProps["name"]> = {
   index: { ios: "keyboard", android: "keyboard" },
+  insights: { ios: "scope", android: "insights" },
   history: { ios: "chart.line.uptrend.xyaxis", android: "show_chart" },
   texts: { ios: "doc.text", android: "article" },
   settings: { ios: "gearshape", android: "settings" },

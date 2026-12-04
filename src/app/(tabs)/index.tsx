@@ -5,12 +5,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/components/AppButton";
 import { Card } from "@/components/Card";
+import { GoalCard } from "@/components/GoalCard";
 import { OptionButton } from "@/components/OptionButton";
 import { PersonalBestCard } from "@/components/PersonalBestCard";
 import { Screen } from "@/components/Screen";
 import { SectionLabel } from "@/components/SectionLabel";
 import { getCustomTexts } from "@/db/customTexts";
+import { getGhostWpm } from "@/db/ghosts";
 import { getBestWpm, getSummary } from "@/db/testResults";
+import { useDailyGoal } from "@/hooks/useDailyGoal";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { getConfigKey } from "@/lib/configKey";
 import { formatConfig } from "@/lib/format";
@@ -42,6 +45,7 @@ export default function Home() {
   const router = useRouter();
   const db = useSQLiteContext();
   const styles = makeStyles(useTheme());
+  const goal = useDailyGoal();
 
   const [mode, setMode] = useState<Mode>("timed");
   const [time, setTime] = useState(60);
@@ -54,6 +58,7 @@ export default function Home() {
   const [personalBest, setPersonalBest] = useState<{
     best: number | null;
     total: number;
+    hasGhost: boolean;
   } | null>(null);
 
   // Home stays mounted as a tab, so refresh when texts are added or deleted elsewhere.
@@ -90,9 +95,19 @@ export default function Home() {
     useCallback(() => {
       // Ignore a slow query that finishes after the config has changed again.
       let active = true;
-      Promise.all([getBestWpm(db, configKey), getSummary(db)])
-        .then(([best, summary]) => {
-          if (active) setPersonalBest({ best, total: summary.total });
+      Promise.all([
+        getBestWpm(db, configKey),
+        getSummary(db),
+        getGhostWpm(db, configKey),
+      ])
+        .then(([best, summary, ghostWpm]) => {
+          if (active) {
+            setPersonalBest({
+              best,
+              total: summary.total,
+              hasGhost: ghostWpm !== null,
+            });
+          }
         })
         .catch((e) => console.warn("Couldn't load personal best", e));
       return () => {
@@ -103,6 +118,13 @@ export default function Home() {
 
   const handleStart = () => {
     router.push({ pathname: "/test", params: toTestParams(config) });
+  };
+
+  const handleRaceGhost = () => {
+    router.push({
+      pathname: "/test",
+      params: { ...toTestParams(config), ghost: "1" },
+    });
   };
 
   return (
@@ -118,11 +140,16 @@ export default function Home() {
         <Text style={styles.subtitle}>Pick a setup, then start typing.</Text>
       </View>
 
+      {goal && (
+        <GoalCard goal={goal} onEditGoal={() => router.navigate("/settings")} />
+      )}
+
       {personalBest && (
         <PersonalBestCard
           best={personalBest.best}
           configLabel={formatConfig(config, selectedText?.title)}
           total={personalBest.total}
+          onRaceGhost={personalBest.hasGhost ? handleRaceGhost : undefined}
         />
       )}
 

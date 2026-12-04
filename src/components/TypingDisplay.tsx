@@ -15,24 +15,40 @@ type Props = {
   typed: string;
   fontSize: number;
   onPress: () => void;
+  // Where the ghost is in a race; leave out for a normal test.
+  ghostIndex?: number;
 };
 
-type Run = { start: number; end: number; correct: boolean };
+type Kind = "correct" | "incorrect" | "current" | "rest";
 
-// Groups the typed part into runs of correct and incorrect characters, so a
-// whole run renders as one <Text> instead of one node per character.
-function splitRuns(target: string, typed: string): Run[] {
-  const runs: Run[] = [];
-  for (let i = 0; i < typed.length; i++) {
-    const correct = typed[i] === target[i];
-    const last = runs[runs.length - 1];
-    if (last && last.correct === correct) {
+type Segment = { start: number; end: number; kind: Kind; ghost: boolean };
+
+function kindAt(target: string, typed: string, i: number): Kind {
+  if (i < typed.length) return typed[i] === target[i] ? "correct" : "incorrect";
+  return i === typed.length ? "current" : "rest";
+}
+
+// Splits the text into runs that share a look, so a whole run renders as one
+// <Text> instead of one node per character. The ghost's character gets a run
+// of its own so it can be highlighted.
+export function splitSegments(
+  target: string,
+  typed: string,
+  ghostIndex?: number,
+): Segment[] {
+  const segments: Segment[] = [];
+  for (let i = 0; i < target.length; i++) {
+    const kind = kindAt(target, typed, i);
+    // Your own cursor wins if you and the ghost are on the same character.
+    const ghost = i === ghostIndex && kind !== "current";
+    const last = segments[segments.length - 1];
+    if (last && last.kind === kind && last.ghost === ghost && kind !== "current") {
       last.end = i + 1;
     } else {
-      runs.push({ start: i, end: i + 1, correct });
+      segments.push({ start: i, end: i + 1, kind, ghost });
     }
   }
-  return runs;
+  return segments;
 }
 
 // Shows a "↵" before each newline so it's clear Return needs to be pressed.
@@ -50,12 +66,15 @@ function withReturnMarks(
   ));
 }
 
-export function TypingDisplay({ target, typed, fontSize, onPress }: Props) {
+export function TypingDisplay({
+  target,
+  typed,
+  fontSize,
+  onPress,
+  ghostIndex,
+}: Props) {
   const styles = makeStyles(useTheme(), fontSize);
-
-  const runs = splitRuns(target, typed);
-  const current = target[typed.length] ?? "";
-  const rest = target.slice(typed.length + 1);
+  const segments = splitSegments(target, typed, ghostIndex);
 
   return (
     <Pressable
@@ -65,25 +84,17 @@ export function TypingDisplay({ target, typed, fontSize, onPress }: Props) {
       accessibilityHint="Shows the keyboard"
     >
       <Text style={styles.text}>
-        {runs.map((run) => (
+        {segments.map((segment) => (
           <Text
-            key={run.start}
-            style={run.correct ? styles.correct : styles.incorrect}
+            key={segment.start}
+            style={[styles[segment.kind], segment.ghost && styles.ghost]}
           >
             {withReturnMarks(
-              target.slice(run.start, run.end),
-              run.correct ? styles.returnMark : undefined,
+              target.slice(segment.start, segment.end),
+              segment.kind === "incorrect" ? undefined : styles.returnMark,
             )}
           </Text>
         ))}
-        {current !== "" && (
-          <Text style={styles.current}>
-            {current === "\n" ? withReturnMarks("\n") : current}
-          </Text>
-        )}
-        <Text style={styles.rest}>
-          {withReturnMarks(rest, styles.returnMark)}
-        </Text>
       </Text>
     </Pressable>
   );
@@ -109,6 +120,11 @@ function makeStyles({ colors, fonts }: Theme, fontSize: number) {
       textDecorationColor: colors.accent,
     },
     rest: { color: colors.muted },
+    // A grey block, so it reads as "someone else's cursor" next to yours.
+    ghost: {
+      color: colors.text,
+      backgroundColor: withAlpha(colors.muted, 0.35),
+    },
     returnMark: { opacity: 0.4 },
   });
 }

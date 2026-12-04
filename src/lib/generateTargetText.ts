@@ -1,6 +1,7 @@
 import { CODE_SNIPPETS } from "@/data/codeSnippets";
 import { QUOTES } from "@/data/quotes";
 import { pickRandomWords } from "@/data/words";
+import { generateDrillText } from "@/lib/drill";
 import type { TestConfig } from "@/types/test";
 
 function pickOne<T>(items: T[]): T {
@@ -23,5 +24,7 @@ export function generateTargetText(
       return pickOne(CODE_SNIPPETS[config.quoteLength]);
     case "custom":
       return customBody ?? "";
+    case "drill":
+      return generateDrillText(config.drillKeys ?? "", config.wordCount);
   }
 }

@@ -37,6 +37,10 @@ export function getConfigParts(
   const length =
     config.mode === "timed" ? `${config.time}s` : `${config.wordCount} words`;
   if (config.textStyle === "random") return [length, "random"];
+  if (config.textStyle === "drill") {
+    const keys = (config.drillKeys ?? "").toUpperCase().split("").join(" ");
+    return keys ? [length, "weak keys", keys] : [length, "weak keys"];
+  }
   return [length, config.textStyle, config.quoteLength];
 }
 
