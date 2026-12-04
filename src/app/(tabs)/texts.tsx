@@ -134,7 +134,7 @@ export default function Texts() {
                 title="No texts yet"
                 message="Add a quote or code snippet you want to get faster at typing."
               />
-            ) : null
+            ) : undefined
           }
           ItemSeparatorComponent={Separator}
           contentContainerStyle={styles.content}

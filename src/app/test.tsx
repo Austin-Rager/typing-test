@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -77,7 +78,7 @@ export default function Test() {
   const [startTime, setStartTime] = useState<number | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // finishTest reads only these refs, so it never sees stale state.

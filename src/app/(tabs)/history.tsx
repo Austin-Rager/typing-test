@@ -145,7 +145,7 @@ export default function History() {
               message="Finish a typing test and your results will show up here."
               action={{ title: "Start a test", onPress: () => router.navigate("/") }}
             />
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           hasResults ? (
@@ -156,7 +156,7 @@ export default function History() {
                 onPress={handleClear}
               />
             </View>
-          ) : null
+          ) : undefined
         }
         ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.content}

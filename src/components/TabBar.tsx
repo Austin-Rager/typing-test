@@ -15,7 +15,7 @@ const ICONS: Record<string, SymbolViewProps["name"]> = {
   settings: { ios: "gearshape", android: "settings" },
 };
 
-export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
@@ -37,19 +37,19 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
         // Same event flow as the default tab bar, so screens can still listen for tabPress.
         const onPress = () => {
-          const event = navigation.emit({
+          const event = emitter.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
           if (!selected && !event.defaultPrevented) {
             haptics.selection();
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
 
         const onLongPress = () => {
-          navigation.emit({ type: "tabLongPress", target: route.key });
+          emitter.emit({ type: "tabLongPress", target: route.key });
         };
 
         return (
